@@ -69,4 +69,4 @@ python -m pip install -e . pytest
 python -m pytest -q
 ```
 
-See [Architecture](docs/ARCHITECTURE.md) for the module layout.
+See [Architecture](docs/ARCHITECTURE.md) for the module layout and the [Manual Testing Guide](docs/TESTING.md) for Windows and Linux acceptance checks.
