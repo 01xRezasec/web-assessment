@@ -121,6 +121,7 @@ def test_connection_uses_pinned_ip_and_hostname_sni(monkeypatch):
 
     class FakeContext:
         check_hostname = True
+        verify_mode = 2
 
         def wrap_socket(self, raw_socket, server_hostname):
             calls["server_hostname"] = server_hostname
