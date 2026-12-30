@@ -231,3 +231,18 @@ def test_report_redacts_query_parameters(tmp_path, monkeypatch):
     assert payload["target"] == "https://example.com/path"
     assert "top-secret" not in json_path.read_text(encoding="utf-8")
     assert "top-secret" not in html_report
+
+
+def test_declining_authorization_makes_no_dns_request(monkeypatch, capsys):
+    from swa import cli
+
+    answers = iter(["1", "example.com", "no", "0"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))
+
+    def unexpected_dns(*args, **kwargs):
+        raise AssertionError("DNS must not be queried before authorization.")
+
+    monkeypatch.setattr(cli, "validate_public_target", unexpected_dns)
+    cli.main()
+    output = capsys.readouterr().out
+    assert "Cancelled. No network request was made." in output
