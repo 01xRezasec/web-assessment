@@ -6,7 +6,7 @@ class Redirects(urllib.request.HTTPRedirectHandler):
  def __init__(self,h): super().__init__(); self.h=h
  def redirect_request(self,req,fp,code,msg,headers,url):
   p=urlsplit(url)
-  if p.scheme!='https' or p.hostname!=self.h: raise urllib.error.HTTPError(req.full_url,code,'Out-of-scope redirect blocked',headers,fp)
+  if p.scheme!='https' or p.hostname!=self.h or p.port not in (None,443): raise urllib.error.HTTPError(req.full_url,code,'Out-of-scope redirect blocked',headers,fp)
   return super().redirect_request(req,fp,code,msg,headers,url)
 def tls_check(host):
  out=[]
