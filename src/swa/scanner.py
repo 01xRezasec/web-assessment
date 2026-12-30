@@ -90,7 +90,6 @@ def _https_request(url, hostname, pinned_ip):
 
             if response.status in (301, 302, 303, 307, 308):
                 location = response.getheader("Location")
-                response.read()
                 if not location:
                     return response.status, response.headers, cert, protocol
                 if redirect_count >= MAX_REDIRECTS:
@@ -109,7 +108,6 @@ def _https_request(url, hostname, pinned_ip):
                 current_url = next_url
                 continue
 
-            response.read()
             return response.status, response.headers, cert, protocol
         finally:
             connection.close()
