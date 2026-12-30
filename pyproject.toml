@@ -1,0 +1,19 @@
+[build-system]
+requires=["setuptools>=69","wheel"]
+build-backend="setuptools.build_meta"
+[project]
+name="scarynet-web-assessment"
+version="1.0.0"
+description="Interactive low-impact web assessment CLI"
+readme="README.md"
+requires-python=">=3.11"
+dependencies=[]
+[project.scripts]
+swa="swa.cli:main"
+[tool.setuptools]
+package-dir={""="src"}
+[tool.setuptools.packages.find]
+where=["src"]
+[tool.pytest.ini_options]
+testpaths=["tests"]
+pythonpath=["src"]
