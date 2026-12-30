@@ -3,6 +3,7 @@ import json
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 
 def summary(findings):
@@ -31,10 +32,15 @@ def save(target, findings):
     output_dir = Path("reports")
     output_dir.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    parsed_target = urlsplit(target)
+    safe_target = urlunsplit((
+        parsed_target.scheme, parsed_target.netloc,
+        parsed_target.path, "", ""
+    ))
     data = {
         "tool": "ScaryNet Web Assessment",
         "version": "1.0.0",
-        "target": target,
+        "target": safe_target,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "summary": summary(findings),
         "findings": [asdict(item) for item in findings],
@@ -59,7 +65,7 @@ def save(target, findings):
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
         "<title>ScaryNet Web Assessment</title></head><body>"
         "<h1>ScaryNet Web Assessment</h1><p>"
-        + html.escape(target)
+        + html.escape(safe_target)
         + "</p><pre>"
         + html.escape(json.dumps(data["summary"], indent=2))
         + "</pre><table border=\"1\"><thead><tr>"
