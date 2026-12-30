@@ -1,1 +1,9 @@
-__pycache__/\n*.py[cod]\n*.egg-info/\n.pytest_cache/\n.venv/\nreports/\nbuild/\ndist/\n
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+reports/
+build/
+dist/
+.coverage
