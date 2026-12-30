@@ -1,5 +1,4 @@
 import http.client
-import ipaddress
 import socket
 import ssl
 from datetime import datetime, timezone
@@ -14,7 +13,7 @@ MAX_REDIRECTS = 3
 
 
 class PinnedHTTPSConnection(http.client.HTTPSConnection):
-    """HTTPS connection that uses a validated IP while retaining hostname TLS checks."""
+    """Use a validated IP while retaining hostname-based TLS verification."""
 
     def __init__(self, hostname, pinned_ip, context, timeout=REQUEST_TIMEOUT):
         super().__init__(hostname, 443, timeout=timeout, context=context)
@@ -27,11 +26,6 @@ class PinnedHTTPSConnection(http.client.HTTPSConnection):
         self.sock = self._context.wrap_socket(
             raw_socket, server_hostname=self.host
         )
-
-
-def _request_path(url):
-    parsed = urlsplit(url)
-    return parsed.path or "/" + (("?" + parsed.query) if parsed.query else "")
 
 
 def _tls_findings(cert, protocol):
@@ -87,9 +81,12 @@ def _https_request(url, hostname, pinned_ip):
                 "GET", path,
                 headers={"User-Agent": USER_AGENT, "Connection": "close"}
             )
+            # Capture negotiated TLS details before getresponse() can close
+            # the socket for a Connection: close response.
+            tls_socket = connection.sock
+            cert = tls_socket.getpeercert()
+            protocol = tls_socket.version()
             response = connection.getresponse()
-            cert = connection.sock.getpeercert()
-            protocol = connection.sock.version()
 
             if response.status in (301, 302, 303, 307, 308):
                 location = response.getheader("Location")
@@ -98,6 +95,7 @@ def _https_request(url, hostname, pinned_ip):
                     return response.status, response.headers, cert, protocol
                 if redirect_count >= MAX_REDIRECTS:
                     raise ValueError("Redirect limit exceeded.")
+
                 next_url = urljoin(current_url, location)
                 next_parts = urlsplit(next_url)
                 if (
@@ -121,7 +119,6 @@ def _https_request(url, hostname, pinned_ip):
 
 def assess(url, pinned_ips):
     hostname = urlsplit(url).hostname
-    findings = []
 
     if not pinned_ips:
         return [Finding(
@@ -130,29 +127,27 @@ def assess(url, pinned_ips):
             "Resolve and validate the target before assessment."
         )]
 
-    # Every network connection uses the already-validated address. TLS SNI and
-    # certificate hostname validation continue to use the original hostname.
+    # All connections use the validated IP. TLS SNI and certificate hostname
+    # validation continue to use the original hostname.
     pinned_ip = pinned_ips[0]
     try:
         status, headers, cert, protocol = _https_request(
             url, hostname, pinned_ip
         )
-        findings.append(Finding(
+        findings = [Finding(
             "https.response", "HTTPS availability",
             "PASS" if 200 <= status < 400 else "WARN", "INFO",
             f"HTTPS returned HTTP {status}.",
             "Investigate unexpected status codes.", str(status)
-        ))
+        )]
         findings.extend(evaluate_headers(headers))
         findings.extend(evaluate_cookies(headers.get_all("Set-Cookie") or []))
         findings.extend(_tls_findings(cert, protocol))
+        return findings
     except (OSError, ssl.SSLError, http.client.HTTPException, ValueError) as exc:
-        findings.append(Finding(
+        return [Finding(
             "https.response", "HTTPS availability", "FAIL", "HIGH",
             f"HTTPS request failed: {type(exc).__name__}.",
             "Check DNS, network, certificate and HTTPS listener.",
             str(exc)[:160]
-        ))
-        # A failed HTTP response may still have completed a TLS handshake.
-        # Do not perform a second, independently-resolved connection.
-    return findings
+        )]
