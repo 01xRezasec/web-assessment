@@ -159,7 +159,7 @@ class FakeResponse:
         return self.headers.get(name)
 
     def read(self):
-        return b""
+        raise AssertionError("Assessment must not download response bodies.")
 
 
 def test_redirect_to_other_host_is_blocked(monkeypatch):
