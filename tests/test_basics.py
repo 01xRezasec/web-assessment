@@ -1,10 +1,12 @@
 import ipaddress
+from email.message import Message
 
 import pytest
 
 from swa.checks import Finding, evaluate_cookies, evaluate_headers
-from swa.reports import summary
+from swa.reports import save, summary
 from swa.scope import ScopeError, normalize_target, validate_public_target
+from swa.scanner import _https_request
 
 
 def test_normalize_hostname():
@@ -63,15 +65,43 @@ def test_missing_headers_warn():
     assert all(item.status == "WARN" for item in evaluate_headers({}))
 
 
-def test_cookie_value_redacted():
-    finding = evaluate_cookies(["sid=secret; Path=/"])[0]
+def test_invalid_hsts_warns():
+    message = Message()
+    message["Strict-Transport-Security"] = "max-age=abc"
+    finding = next(
+        item for item in evaluate_headers(message)
+        if item.check_id == "header.strict-transport-security"
+    )
+    assert finding.status == "WARN"
+    assert finding.severity == "HIGH"
+
+
+def test_invalid_nosniff_warns():
+    message = Message()
+    message["X-Content-Type-Options"] = "anything"
+    finding = next(
+        item for item in evaluate_headers(message)
+        if item.check_id == "header.x-content-type-options"
+    )
+    assert finding.status == "WARN"
+
+
+def test_cookie_value_and_name_redacted():
+    finding = evaluate_cookies(["session-secret=secret; Path=/"])[0]
     assert "secret" not in finding.evidence
     assert "secret" not in finding.description
+    assert "session-secret" not in finding.title
 
 
 def test_cookie_attributes_case_insensitive():
     finding = evaluate_cookies(["sid=abc; secure; HTTPONLY; SameSite=Lax"])[0]
     assert finding.status == "PASS"
+
+
+def test_invalid_samesite_warns():
+    finding = evaluate_cookies(["sid=abc; Secure; HttpOnly; SameSite=Invalid"])[0]
+    assert finding.status == "WARN"
+    assert "SameSite" in finding.description
 
 
 def test_warn_risk():
@@ -86,3 +116,89 @@ def test_high_severity_warning_sets_high_risk():
 
 def test_public_address_classification():
     assert ipaddress.ip_address("93.184.216.34").is_global
+
+
+class FakeSocket:
+    def getpeercert(self):
+        return {}
+
+    def version(self):
+        return "TLSv1.3"
+
+
+class FakeResponse:
+    def __init__(self, status, location=None):
+        self.status = status
+        self.headers = Message()
+        if location:
+            self.headers["Location"] = location
+
+    def getheader(self, name):
+        return self.headers.get(name)
+
+    def read(self):
+        return b""
+
+
+def test_redirect_to_other_host_is_blocked(monkeypatch):
+    class FakeConnection:
+        def __init__(self, *args, **kwargs):
+            self.sock = FakeSocket()
+
+        def request(self, *args, **kwargs):
+            pass
+
+        def getresponse(self):
+            return FakeResponse(302, "https://attacker.example/")
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr("swa.scanner.PinnedHTTPSConnection", FakeConnection)
+    with pytest.raises(ValueError, match="Out-of-scope redirect blocked"):
+        _https_request(
+            "https://example.com/", "example.com", "93.184.216.34"
+        )
+
+
+def test_same_host_https_redirect_is_followed(monkeypatch):
+    responses = [
+        FakeResponse(302, "/login"),
+        FakeResponse(200),
+    ]
+    requested_paths = []
+
+    class FakeConnection:
+        def __init__(self, *args, **kwargs):
+            self.sock = FakeSocket()
+
+        def request(self, method, path, headers=None):
+            requested_paths.append(path)
+
+        def getresponse(self):
+            return responses.pop(0)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr("swa.scanner.PinnedHTTPSConnection", FakeConnection)
+    status, _, cert, protocol = _https_request(
+        "https://example.com/", "example.com", "93.184.216.34"
+    )
+    assert status == 200
+    assert requested_paths == ["/", "/login"]
+    assert cert == {}
+    assert protocol == "TLSv1.3"
+
+
+def test_html_report_escapes_untrusted_content(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    finding = Finding(
+        "x", "<script>alert(1)</script>", "WARN", "LOW",
+        "detail", "recommendation", "<img src=x>"
+    )
+    _, html_path = save("https://example.com/", [finding])
+    report = html_path.read_text(encoding="utf-8")
+    assert "<script>" not in report
+    assert "&lt;script&gt;" in report
+    assert "&lt;img" in report
