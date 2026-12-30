@@ -51,11 +51,13 @@ def evaluate_headers(headers):
         if key == "x-content-type-options":
             valid = value.lower() == "nosniff"
         elif key == "strict-transport-security":
-            valid = any(
-                part.strip().lower().startswith("max-age=")
-                and part.strip().split("=", 1)[1].isdigit()
-                for part in value.split(";")
-            )
+            max_age = None
+            for part in value.split(";"):
+                name, separator, raw_value = part.strip().partition("=")
+                if separator and name.lower() == "max-age":
+                    if raw_value.isdigit():
+                        max_age = int(raw_value)
+            valid = max_age is not None and max_age > 0
 
         if not present:
             status, detail = "WARN", "Header is missing."
