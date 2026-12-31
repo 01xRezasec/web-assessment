@@ -1,73 +1,112 @@
-# ScaryNet Web Assessment
+# ScaryNet Web Assessment (SWA)
 
-**ScaryNet Web Assessment (SWA)** is an interactive command-line tool for low-impact checks of public web services you own or are explicitly authorized to assess.
+**ScaryNet Web Assessment** is a small, interactive command-line tool for reviewing the externally visible HTTP security configuration of a public website you own or are explicitly authorized to assess.
 
-## Features
+It is designed for a quick, low-impact configuration review. It is **not** a vulnerability scanner or a replacement for a full penetration test.
 
-- Interactive target entry; no command-line arguments or scripting required.
-- HTTP input is normalized to HTTPS.
-- Explicit authorization confirmation before DNS resolution or network activity.
-- Public-address validation with pinned IP connections to reduce DNS-rebinding risk.
-- HTTPS response and redirect-scope checks.
-- Security-header and cookie-attribute review.
-- TLS protocol and certificate-expiry checks using the same verified HTTPS session.
-- PASS / WARN / FAIL findings with a risk summary.
-- Timestamped JSON reports.
-- Responsive, dark-themed HTML reports with ScaryNet branding, risk indicators, status colors, and assessment summary cards.
+- **Latest release:** [v1.0.0](https://github.com/01xRezasec/web-assessment/releases/tag/v1.0.0)
+- **Full user guide:** [Installation, commands, checks, and reports](docs/USER-GUIDE.md)
+- **Safety and scope:** [docs/SAFETY.md](docs/SAFETY.md)
+- **License:** MIT
 
-## Requirements
+## What it checks
 
-- Python 3.11 or newer.
-- Network access to the authorized public target on HTTPS port 443.
+SWA performs one HTTPS assessment flow and reports:
 
-## Install
+| Area | What is reviewed |
+|---|---|
+| HTTPS response | Whether the HTTPS endpoint responds and its HTTP status |
+| HSTS | Whether `Strict-Transport-Security` exists and has a positive `max-age` |
+| Content Security Policy | Whether `Content-Security-Policy` is present |
+| MIME sniffing | Whether `X-Content-Type-Options` is set to `nosniff` |
+| Referrer policy | Whether `Referrer-Policy` is present |
+| Browser permissions | Whether `Permissions-Policy` is present |
+| Clickjacking | Whether `X-Frame-Options` is present |
+| Cookies | Whether observed cookies include `Secure`, `HttpOnly`, and an accepted `SameSite` value |
+| TLS protocol | Whether the negotiated protocol is TLS 1.2 or TLS 1.3 |
+| Certificate expiry | How many days remain before the presented certificate expires |
 
-Clone the repository, enter its directory, and install the package:
+Each finding includes a status, severity, explanation, evidence (when applicable), and a recommendation. The tool then produces a summary and saves both HTML and JSON reports.
 
-```bash
-python -m pip install -e .
+## Quick start
+
+Requirements: **Python 3.11 or newer** and network access to the authorized public target over HTTPS.
+
+### Windows (PowerShell)
+
+Download the Windows-independent Python wheel from the [v1.0.0 release](https://github.com/01xRezasec/web-assessment/releases/tag/v1.0.0), open PowerShell in the download folder, and run:
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install .\scarynet_web_assessment-1.0.0-py3-none-any.whl
+.\.venv\Scripts\swa.exe
 ```
 
-Start the interactive tool:
+### Linux
+
+Download the same `.whl` file from the [v1.0.0 release](https://github.com/01xRezasec/web-assessment/releases/tag/v1.0.0), open a terminal in the download folder, and run:
 
 ```bash
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install ./scarynet_web_assessment-1.0.0-py3-none-any.whl
 swa
 ```
 
-You can also run it as a Python module:
+The wheel is a Python package, not a standalone native executable. Python 3.11+ is required on both platforms.
 
-```bash
-python -m swa
+## How to use it
+
+When SWA starts, it displays this menu:
+
+```text
+1. Start assessment
+2. Safety information
+0. Exit
 ```
 
-Select **Start assessment**, enter a hostname or URL, and confirm that you own the target or have explicit permission to assess it. Reports are written to the local `reports/` directory.
+1. Choose `1` to start an assessment.
+2. Enter a hostname or URL, for example `example.com` or `https://example.com`.
+3. Review the normalized target shown by the program.
+4. Confirm with `yes` only if you own the target or have explicit permission to assess it. Any other answer cancels the assessment before DNS resolution or network requests.
+5. Review the findings and summary printed in the terminal.
+6. Open the HTML report for a readable report, or the JSON report for structured data.
 
-## Checks included in v1.0
+Choose `2` to display a short safety reminder. Choose `0` to exit.
 
-- HTTPS response status
-- Strict-Transport-Security
-- Content-Security-Policy
-- X-Content-Type-Options
-- Referrer-Policy
-- Permissions-Policy
-- X-Frame-Options
-- Secure, HttpOnly, and SameSite cookie attributes
-- Negotiated TLS protocol
-- TLS certificate expiry
+SWA is intentionally interactive in v1.0. It does **not** currently provide command-line flags, batch mode, or a target argument. The complete guide explains every step and shows how to open the generated reports on Windows and Linux: [docs/USER-GUIDE.md](docs/USER-GUIDE.md).
 
-## Safety limits
+## Where reports are saved
 
-SWA uses HTTPS on port 443 and follows at most three redirects, only when they remain on the original hostname and HTTPS. It rejects non-global destination addresses and pins network connections to the validated IP. Cookie values and names are not written to findings.
+SWA creates a `reports` folder in the **current working directory** (the folder from which you launched `swa`). Each run creates two files with the same UTC timestamp:
 
-It does **not** crawl, scan ports, brute-force, exploit, fuzz, submit forms, or issue state-changing requests. It is not a full penetration-testing framework. Read [Safety and Scope](docs/SAFETY.md) before use.
+- `reports/swa-YYYYMMDDTHHMMSSffffffZ.html`
+- `reports/swa-YYYYMMDDTHHMMSSffffffZ.json`
 
-## Development
+The exact paths are printed at the end of the assessment. The HTML file can be opened in a web browser. The JSON file can be opened in a text editor, VS Code, or a JSON viewer. See the [report instructions](docs/USER-GUIDE.md#viewing-the-reports).
 
-Run the test suite:
+## Safety boundaries
+
+- Use only systems you own or are explicitly authorized to assess.
+- Only standard input ports 80 and 443 are accepted; assessment traffic uses HTTPS on port 443.
+- HTTP input is normalized to HTTPS.
+- The tool rejects localhost, single-label hostnames, and non-global destination IP addresses.
+- It validates public DNS results and pins connections to a validated IP while retaining hostname-based TLS verification.
+- It follows no more than three redirects, and only on HTTPS, the original hostname, and port 443.
+- It sends low-impact HTTP GET requests only.
+- It does not crawl, scan ports, brute-force, exploit, fuzz, submit forms, or issue state-changing requests.
+- Cookie names and values are not included in findings or reports.
+
+Read [Safety and Scope](docs/SAFETY.md) before use. For exact installation commands, explanations of every check, status/risk meanings, report examples, and troubleshooting, read the **[Full User Guide](docs/USER-GUIDE.md)**.
+
+## Development and tests
+
+From a source checkout:
 
 ```bash
-python -m pip install -e . pytest
+python -m pip install -e .
+python -m pip install pytest
 python -m pytest -q
 ```
 
-See [Architecture](docs/ARCHITECTURE.md) for the module layout and the [Manual Testing Guide](docs/TESTING.md) for Windows and Linux acceptance checks.
+See [Architecture](docs/ARCHITECTURE.md) and [Manual Testing](docs/TESTING.md).
