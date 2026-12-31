@@ -29,3 +29,42 @@ jobs:
         run: python -m pytest -q
       - name: Build source and wheel distributions
         run: python -m build
+
+  live-acceptance:
+    name: Authorized live acceptance / ScaryNet website
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[live-acceptance]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install SWA
+        run: python -m pip install .
+      - name: Assess the authorized ScaryNet website
+        run: |
+          python - <<'PY'
+          from swa.scope import normalize_target, validate_public_target
+          from swa.scanner import assess
+          from swa.reports import summary, save
+
+          target = normalize_target("https://01xrezasec.github.io")
+          pinned_ips = validate_public_target(target)
+          findings = assess(target, pinned_ips)
+          for finding in findings:
+              print(f"[{finding.status}] [{finding.severity}] {finding.title}: {finding.description}")
+          print("Summary:", summary(findings))
+          save(target, findings)
+
+          response = next((item for item in findings if item.check_id == "https.response"), None)
+          if response is None or response.status == "FAIL":
+              raise SystemExit("Live HTTPS acceptance failed.")
+          if not any(item.check_id == "tls.protocol" and item.status == "PASS" for item in findings):
+              raise SystemExit("TLS protocol acceptance failed.")
+          PY
+      - name: Upload live acceptance reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: scary-net-live-acceptance-report
+          path: reports/
+          if-no-files-found: error
