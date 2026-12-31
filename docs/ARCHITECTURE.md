@@ -1,0 +1,10 @@
+# Architecture
+
+- `cli.py` provides the interactive menu, collects the target, and requires explicit authorization before DNS resolution or network activity.
+- `scope.py` normalizes HTTP(S) input, enforces supported ports, resolves the target once, and rejects non-global addresses. It returns the validated IP addresses for connection pinning.
+- `scanner.py` performs HTTPS GET requests using a pinned public IP while preserving hostname-based TLS SNI and certificate verification. Redirects are manually validated and limited to the original HTTPS hostname and port 443.
+- `checks.py` evaluates security headers and cookie attributes into structured findings.
+- `reports.py` writes JSON and HTML reports. HTML values are escaped before insertion.
+- `tests/` verifies normalization, scope rejection, DNS answer validation, cookie redaction, and risk classification.
+
+Findings remain structured data so future releases can add checks without coupling assessment logic to terminal output or report formatting.
