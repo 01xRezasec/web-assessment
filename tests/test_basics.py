@@ -221,6 +221,32 @@ def test_html_report_escapes_untrusted_content(tmp_path, monkeypatch):
     assert "&lt;img" in report
 
 
+def test_html_report_contains_dashboard_and_status_styles(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    findings = [
+        Finding("check.pass", "HTTPS availability", "PASS", "INFO", "Available", "None"),
+        Finding("check.warn", "HSTS", "WARN", "HIGH", "Missing", "Configure HSTS"),
+        Finding("check.fail", "TLS validation", "FAIL", "HIGH", "Invalid", "Fix TLS"),
+    ]
+
+    _, html_path = save("https://owned.example/", findings)
+    report = html_path.read_text(encoding="utf-8")
+
+    assert "ScaryNet" in report
+    assert "THINK. BUILD. SECURE." in report
+    assert "Overall risk level" in report
+    assert "HIGH" in report
+    assert "Total checks" in report
+    assert "Passed" in report
+    assert "Warnings" in report
+    assert "Failed" in report
+    assert 'class="badge badge-pass"' in report
+    assert 'class="badge badge-warn"' in report
+    assert 'class="badge badge-fail"' in report
+    assert "@media (max-width: 600px)" in report
+    assert "@media print" in report
+
+
 def test_report_redacts_query_parameters(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     json_path, html_path = save(
