@@ -12,7 +12,8 @@
 - Security-header and cookie-attribute review.
 - TLS protocol and certificate-expiry checks using the same verified HTTPS session.
 - PASS / WARN / FAIL findings with a risk summary.
-- Timestamped JSON and HTML reports.
+- Timestamped JSON reports.
+- Responsive, dark-themed HTML reports with ScaryNet branding, risk indicators, status colors, and assessment summary cards.
 
 ## Requirements
 
