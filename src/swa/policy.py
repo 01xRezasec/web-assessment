@@ -108,10 +108,22 @@ def evaluate_hsts(value):
             "Header absent.",
         )]
 
-    directives, duplicates = _parse_directives(value)
-    raw_age = directives.get("max-age", [])
-    valid_age = len(raw_age) == 1 and raw_age[0].isdigit()
-    age = int(raw_age[0]) if valid_age else None
+    directives = {}
+    duplicates = []
+    for raw in value.split(";"):
+        part = raw.strip()
+        if not part:
+            continue
+        name, separator, argument = part.partition("=")
+        key = name.strip().lower()
+        if key in directives:
+            duplicates.append(key)
+        else:
+            directives[key] = argument.strip() if separator else ""
+
+    raw_age = directives.get("max-age", "")
+    valid_age = bool(raw_age) and raw_age.isdigit()
+    age = int(raw_age) if valid_age else None
     issues = []
     if not valid_age or age == 0:
         issues.append("max-age must be a single positive integer")
@@ -128,7 +140,6 @@ def evaluate_hsts(value):
         "Use a deliberate max-age; add includeSubDomains only when every subdomain supports HTTPS. Treat preload as an operational commitment.",
         value[:200],
     )]
-
 
 def evaluate_information_disclosure(headers):
     findings = []
