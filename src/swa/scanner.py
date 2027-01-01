@@ -56,12 +56,10 @@ def _https_request(url, hostname, pinned_ip, request_headers=None, body_limit=No
             path = parsed.path or "/"
             if parsed.query:
                 path += "?" + parsed.query
-            request_headers_out = {"User-Agent": USER_AGENT, "Connection": "close"}
+            outgoing = {"User-Agent": USER_AGENT, "Connection": "close"}
             if request_headers:
-                request_headers_out.update(request_headers)
-            connection.request("GET", path, headers=request_headers_out)
-            # Capture negotiated TLS details before getresponse() can close
-            # the socket for a Connection: close response.
+                outgoing.update(request_headers)
+            connection.request("GET", path, headers=outgoing)
             tls_socket = connection.sock
             cert = tls_socket.getpeercert()
             protocol = tls_socket.version()
@@ -69,36 +67,33 @@ def _https_request(url, hostname, pinned_ip, request_headers=None, body_limit=No
 
             if response.status in (301, 302, 303, 307, 308):
                 location = response.getheader("Location")
-                if not location:
-                    if body_limit is not None:
-                        body = response.read(body_limit + 1)
-                        if body_limit is not None:
+                if location:
+                    if redirect_count >= MAX_REDIRECTS:
+                        raise ValueError("Redirect limit exceeded.")
+                    next_url = urljoin(current_url, location)
+                    next_parts = urlsplit(next_url)
+                    if (
+                        next_parts.scheme != "https"
+                        or next_parts.hostname != hostname
+                        or next_parts.port not in (None, 443)
+                        or next_parts.username
+                        or next_parts.password
+                    ):
+                        raise ValueError("Out-of-scope redirect blocked.")
+                    current_url = next_url
+                    continue
+
+            if body_limit is not None:
                 body = response.read(body_limit + 1)
-                return response.status, response.headers, cert, protocol, body[:body_limit], len(body) > body_limit
-            return response.status, response.headers, cert, protocol, body[:body_limit], len(body) > body_limit
-                    return response.status, response.headers, cert, protocol
-                if redirect_count >= MAX_REDIRECTS:
-                    raise ValueError("Redirect limit exceeded.")
-
-                next_url = urljoin(current_url, location)
-                next_parts = urlsplit(next_url)
-                if (
-                    next_parts.scheme != "https"
-                    or next_parts.hostname != hostname
-                    or next_parts.port not in (None, 443)
-                    or next_parts.username
-                    or next_parts.password
-                ):
-                    raise ValueError("Out-of-scope redirect blocked.")
-                current_url = next_url
-                continue
-
+                return (
+                    response.status, response.headers, cert, protocol,
+                    body[:body_limit], len(body) > body_limit,
+                )
             return response.status, response.headers, cert, protocol
         finally:
             connection.close()
 
     raise ValueError("Redirect limit exceeded.")
-
 
 def assess(url, pinned_ips):
     hostname = urlsplit(url).hostname
