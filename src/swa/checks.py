@@ -77,6 +77,7 @@ def evaluate_headers(headers):
 
 
 def evaluate_cookies(values):
+    """Assess cookie attributes without retaining cookie names or values."""
     if not values:
         return [Finding(
             "cookies", "Cookie attributes", "PASS", "INFO",
@@ -86,30 +87,64 @@ def evaluate_cookies(values):
 
     findings = []
     for index, raw in enumerate(values, 1):
+        parts = [part.strip() for part in str(raw).split(";")]
+        first = parts[0] if parts else ""
+        cookie_name = first.partition("=")[0].strip()
         attributes = {}
-        for item in raw.split(";")[1:]:
-            item = item.strip()
+        for item in parts[1:]:
             if not item:
                 continue
             key, separator, value = item.partition("=")
-            attributes[key.strip().lower()] = value.strip() if separator else ""
+            normalized = key.strip().lower()
+            # Preserve duplicate attributes as an explicit ambiguity.
+            if normalized in attributes:
+                attributes[normalized] = None
+            else:
+                attributes[normalized] = value.strip() if separator else ""
 
-        missing = []
+        issues = []
         if "secure" not in attributes:
-            missing.append("Secure")
+            issues.append("Secure is missing")
         if "httponly" not in attributes:
-            missing.append("HttpOnly")
-        same_site = attributes.get("samesite", "").lower()
-        if same_site not in {"strict", "lax", "none"}:
-            missing.append("SameSite")
+            issues.append("HttpOnly is missing")
+        same_site = attributes.get("samesite", "")
+        if same_site is None:
+            issues.append("Duplicate SameSite attributes")
+        elif str(same_site).lower() not in {"strict", "lax", "none"}:
+            issues.append("SameSite is missing or invalid")
+        elif str(same_site).lower() == "none" and "secure" not in attributes:
+            issues.append("SameSite=None requires Secure")
+
+        if "domain" in attributes:
+            domain = attributes["domain"]
+            if domain is None or not domain:
+                issues.append("Domain attribute is empty or duplicated")
+            else:
+                issues.append("Domain attribute broadens cookie scope; review necessity")
+
+        path = attributes.get("path")
+        if path is None and "path" in attributes:
+            issues.append("Duplicate Path attributes")
+        elif path is not None and not str(path).startswith("/"):
+            issues.append("Path attribute is malformed")
+
+        if cookie_name.startswith("__Host-"):
+            if "secure" not in attributes:
+                issues.append("__Host- prefix requires Secure")
+            if "domain" in attributes:
+                issues.append("__Host- prefix forbids Domain")
+            if path != "/":
+                issues.append("__Host- prefix requires Path=/")
+        elif cookie_name.startswith("__Secure-") and "secure" not in attributes:
+            issues.append("__Secure- prefix requires Secure")
 
         findings.append(Finding(
             f"cookie.{index}", f"Cookie #{index}",
-            "WARN" if missing else "PASS",
-            "MEDIUM" if missing else "INFO",
-            "Missing or invalid: " + ", ".join(missing)
-            if missing else "Recommended attributes present.",
-            "Set Secure, HttpOnly where appropriate, and a suitable SameSite value.",
-            "Cookie value and name redacted."
+            "WARN" if issues else "PASS",
+            "MEDIUM" if issues else "INFO",
+            "; ".join(dict.fromkeys(issues))
+            if issues else "Cookie attributes and prefix constraints passed.",
+            "Set Secure and an appropriate SameSite value; use HttpOnly for cookies not read by client-side scripts. Review Domain and Path scope. Enforce __Host- and __Secure- prefix requirements where used.",
+            "Cookie name and value redacted; attributes only."
         ))
     return findings

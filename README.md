@@ -25,6 +25,9 @@ SWA performs one HTTPS assessment flow and reports:
 | Cookies | Whether observed cookies include `Secure`, `HttpOnly`, and an accepted `SameSite` value |
 | TLS protocol | Whether the negotiated protocol is TLS 1.2 or TLS 1.3 |
 | Certificate expiry | How many days remain before the presented certificate expires |
+| HTTP policy semantics | CSP directive coverage and weak sources, HSTS directive consistency, and technology-banner disclosure |
+| CORS | A controlled synthetic-Origin request to identify reflection and credential/wildcard inconsistencies |
+| security.txt | RFC 9116 location, UTF-8 media type/encoding, Contact URI, UTC Expires, field syntax, and Canonical validation |
 
 Each finding includes a status, severity, explanation, evidence (when applicable), and a recommendation. The tool then produces a summary and saves both HTML and JSON reports.
 
@@ -91,9 +94,9 @@ The exact paths are printed at the end of the assessment. The HTML file can be o
 - Only standard input ports 80 and 443 are accepted; assessment traffic uses HTTPS on port 443.
 - HTTP input is normalized to HTTPS.
 - The tool rejects localhost, single-label hostnames, and non-global destination IP addresses.
-- It validates public DNS results and pins connections to a validated IP while retaining hostname-based TLS verification.
+- It validates every DNS result and pins connections to that fixed set of validated public IPs. If a connection attempt fails, it tries the next validated address without performing another DNS lookup; TLS verification failures are not bypassed. Hostname-based TLS SNI and certificate verification remain tied to the original hostname.
 - It follows no more than three redirects, and only on HTTPS, the original hostname, and port 443.
-- It sends low-impact HTTP GET requests only.
+- It sends low-impact HTTP GET requests only, including one controlled CORS probe and one bounded read of `/.well-known/security.txt` (maximum 64 KiB).
 - It does not crawl, scan ports, brute-force, exploit, fuzz, submit forms, or issue state-changing requests.
 - Cookie names and values are not included in findings or reports.
 

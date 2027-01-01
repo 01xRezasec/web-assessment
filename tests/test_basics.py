@@ -1,5 +1,6 @@
 import ipaddress
 import json
+import ssl
 from email.message import Message
 
 import pytest
@@ -273,3 +274,151 @@ def test_declining_authorization_makes_no_dns_request(monkeypatch, capsys):
     cli.main()
     output = capsys.readouterr().out
     assert "Cancelled. No network request was made." in output
+
+
+
+def test_host_cookie_prefix_requires_secure_host_only_and_root_path():
+    finding = evaluate_cookies([
+        "__Host-session=secret; HttpOnly; SameSite=Lax; Path=/"
+    ])[0]
+    assert finding.status == "WARN"
+    assert "Secure" in finding.description
+    assert "Domain" not in finding.description
+    assert "secret" not in finding.evidence
+    assert "__Host-session" not in finding.title
+
+
+def test_valid_host_cookie_prefix_passes():
+    finding = evaluate_cookies([
+        "__Host-session=secret; Secure; HttpOnly; SameSite=Strict; Path=/"
+    ])[0]
+    assert finding.status == "PASS"
+
+
+def test_secure_prefix_requires_secure_attribute():
+    finding = evaluate_cookies([
+        "__Secure-session=secret; HttpOnly; SameSite=Lax; Path=/"
+    ])[0]
+    assert finding.status == "WARN"
+    assert "__Secure- prefix requires Secure" in finding.description
+
+
+def test_samesite_none_requires_secure():
+    finding = evaluate_cookies([
+        "session=secret; HttpOnly; SameSite=None; Path=/"
+    ])[0]
+    assert finding.status == "WARN"
+    assert "Secure is missing" in finding.description
+
+
+def test_cookie_domain_scope_is_flagged_without_leaking_cookie_data():
+    finding = evaluate_cookies([
+        "private-session=do-not-leak; Secure; HttpOnly; SameSite=Lax; Domain=example.com; Path=/"
+    ])[0]
+    assert finding.status == "WARN"
+    assert "broadens cookie scope" in finding.description
+    assert "private-session" not in finding.description
+    assert "do-not-leak" not in finding.description
+    assert "do-not-leak" not in finding.evidence
+
+
+def test_duplicate_cookie_attributes_are_flagged():
+    finding = evaluate_cookies([
+        "sid=secret; Secure; HttpOnly; SameSite=Lax; SameSite=Strict; Path=/"
+    ])[0]
+    assert finding.status == "WARN"
+    assert "Duplicate SameSite attributes" in finding.description
+
+
+def test_connection_falls_back_only_to_validated_addresses(monkeypatch):
+    calls = []
+    wrapped = []
+
+    class RawSocket:
+        def close(self):
+            pass
+
+    class FakeContext:
+        verify_mode = ssl.CERT_REQUIRED
+        check_hostname = True
+        post_handshake_auth = None
+
+        def wrap_socket(self, raw_socket, server_hostname):
+            wrapped.append(server_hostname)
+            return object()
+
+    def fake_create_connection(address, timeout, source_address):
+        calls.append(address)
+        if address[0] == "93.184.216.34":
+            raise OSError("first address unreachable")
+        return RawSocket()
+
+    monkeypatch.setattr("swa.scanner.socket.create_connection", fake_create_connection)
+    connection = PinnedHTTPSConnection(
+        "example.com",
+        ("93.184.216.34", "1.1.1.1"),
+        FakeContext(),
+    )
+    connection.connect()
+
+    assert calls == [("93.184.216.34", 443), ("1.1.1.1", 443)]
+    assert wrapped == ["example.com"]
+
+
+def test_connection_reports_failure_when_all_validated_addresses_fail(monkeypatch):
+    calls = []
+
+    def fake_create_connection(address, timeout, source_address):
+        calls.append(address)
+        raise OSError(f"unreachable: {address[0]}")
+
+    monkeypatch.setattr("swa.scanner.socket.create_connection", fake_create_connection)
+
+    class FakeContext:
+        verify_mode = ssl.CERT_REQUIRED
+        check_hostname = True
+        post_handshake_auth = None
+
+    connection = PinnedHTTPSConnection(
+        "example.com",
+        ("93.184.216.34", "1.1.1.1"),
+        FakeContext(),
+    )
+
+    with pytest.raises(OSError, match="unreachable: 1.1.1.1"):
+        connection.connect()
+
+    assert calls == [("93.184.216.34", 443), ("1.1.1.1", 443)]
+
+
+def test_tls_verification_failure_does_not_fall_back(monkeypatch):
+    calls = []
+
+    class RawSocket:
+        def close(self):
+            pass
+
+    class FakeContext:
+        verify_mode = ssl.CERT_REQUIRED
+        check_hostname = True
+        post_handshake_auth = None
+
+        def wrap_socket(self, raw_socket, server_hostname):
+            raise ssl.SSLCertVerificationError("hostname mismatch")
+
+    def fake_create_connection(address, timeout, source_address):
+        calls.append(address)
+        return RawSocket()
+
+    monkeypatch.setattr("swa.scanner.socket.create_connection", fake_create_connection)
+    connection = PinnedHTTPSConnection(
+        "example.com",
+        ("93.184.216.34", "1.1.1.1"),
+        FakeContext(),
+    )
+
+    with pytest.raises(ssl.SSLCertVerificationError):
+        connection.connect()
+
+    assert calls == [("93.184.216.34", 443)]
+
