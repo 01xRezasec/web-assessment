@@ -1,5 +1,6 @@
 import ipaddress
 import json
+import ssl
 from email.message import Message
 
 import pytest
@@ -389,8 +390,6 @@ def test_tls_verification_failure_does_not_fall_back(monkeypatch):
     class FakeContext:
         def wrap_socket(self, raw_socket, server_hostname):
             raise ssl.SSLCertVerificationError("hostname mismatch")
-
-    import ssl
 
     def fake_create_connection(address, timeout, source_address):
         calls.append(address)
