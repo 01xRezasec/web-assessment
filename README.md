@@ -4,7 +4,7 @@
 
 It is designed for a quick, low-impact configuration review. It is **not** a vulnerability scanner or a replacement for a full penetration test.
 
-- **Latest release:** [v1.0.0](https://github.com/01xRezasec/web-assessment/releases/tag/v1.0.0)
+- **Latest release:** [v1.1.0](https://github.com/01xRezasec/web-assessment/releases/tag/v1.1.0)
 - **Full user guide:** [Installation, commands, checks, and reports](docs/USER-GUIDE.md)
 - **Safety and scope:** [docs/SAFETY.md](docs/SAFETY.md)
 - **License:** MIT
@@ -37,22 +37,22 @@ Requirements: **Python 3.11 or newer** and network access to the authorized publ
 
 ### Windows (PowerShell)
 
-Download the Windows-independent Python wheel from the [v1.0.0 release](https://github.com/01xRezasec/web-assessment/releases/tag/v1.0.0), open PowerShell in the download folder, and run:
+Download the Windows-independent Python wheel from the [v1.1.0 release](https://github.com/01xRezasec/web-assessment/releases/tag/v1.1.0), open PowerShell in the download folder, and run:
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .\scarynet_web_assessment-1.0.0-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install .\scarynet_web_assessment-1.1.0-py3-none-any.whl
 .\.venv\Scripts\swa.exe
 ```
 
 ### Linux
 
-Download the same `.whl` file from the [v1.0.0 release](https://github.com/01xRezasec/web-assessment/releases/tag/v1.0.0), open a terminal in the download folder, and run:
+Download the same `.whl` file from the [v1.1.0 release](https://github.com/01xRezasec/web-assessment/releases/tag/v1.1.0), open a terminal in the download folder, and run:
 
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install ./scarynet_web_assessment-1.0.0-py3-none-any.whl
+python -m pip install ./scarynet_web_assessment-1.1.0-py3-none-any.whl
 swa
 ```
 
@@ -77,7 +77,7 @@ When SWA starts, it displays this menu:
 
 Choose `2` to display a short safety reminder. Choose `0` to exit.
 
-SWA is intentionally interactive in v1.0. It does **not** currently provide command-line flags, batch mode, or a target argument. The complete guide explains every step and shows how to open the generated reports on Windows and Linux: [docs/USER-GUIDE.md](docs/USER-GUIDE.md).
+SWA is intentionally interactive. It does **not** currently provide command-line flags, batch mode, or a target argument. The complete guide explains every step and shows how to open the generated reports on Windows and Linux: [docs/USER-GUIDE.md](docs/USER-GUIDE.md).
 
 ## Where reports are saved
 
