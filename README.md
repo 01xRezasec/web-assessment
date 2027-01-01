@@ -94,7 +94,7 @@ The exact paths are printed at the end of the assessment. The HTML file can be o
 - Only standard input ports 80 and 443 are accepted; assessment traffic uses HTTPS on port 443.
 - HTTP input is normalized to HTTPS.
 - The tool rejects localhost, single-label hostnames, and non-global destination IP addresses.
-- It validates public DNS results and pins connections to a validated IP while retaining hostname-based TLS verification.
+- It validates every DNS result and pins connections to that fixed set of validated public IPs. If a connection attempt fails, it tries the next validated address without performing another DNS lookup; TLS verification failures are not bypassed. Hostname-based TLS SNI and certificate verification remain tied to the original hostname.
 - It follows no more than three redirects, and only on HTTPS, the original hostname, and port 443.
 - It sends low-impact HTTP GET requests only, including one controlled CORS probe and one bounded read of `/.well-known/security.txt` (maximum 64 KiB).
 - It does not crawl, scan ports, brute-force, exploit, fuzz, submit forms, or issue state-changing requests.
