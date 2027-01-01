@@ -20,6 +20,8 @@ def _header(headers, name):
 
 def _parse_expiry(value):
     raw = value.strip()
+    if "T" not in raw:
+        return None
     if raw.endswith("Z"):
         raw = raw[:-1] + "+00:00"
     try:
@@ -140,7 +142,11 @@ def evaluate_security_txt(status, headers, body, truncated=False, now=None):
         except ValueError:
             return False
 
-    valid_contacts = [value for value in contacts if is_absolute_contact_uri(value)]
+    valid_contacts = [
+        value for value in contacts
+        if not any(character.isspace() for character in value)
+        and is_absolute_contact_uri(value)
+    ]
     findings.append(_finding(
         "securitytxt.contact", "Security contact",
         "PASS" if valid_contacts else "FAIL", "INFO" if valid_contacts else "MEDIUM",
