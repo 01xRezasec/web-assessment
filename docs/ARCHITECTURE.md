@@ -11,3 +11,5 @@
 - `tests/` verifies normalization, scope rejection, DNS answer validation, multi-address connection fallback, hostname-based TLS verification, cookie redaction, CORS response semantics, RFC 9116 security.txt parsing, and risk classification.
 
 Findings remain structured data so future releases can add checks without coupling assessment logic to terminal output or report formatting.
+
+The CI workflow's live-acceptance job is explicitly gated by a push commit message containing `[live-acceptance]`. That job assesses only the ScaryNet-owned website configured in the workflow; ordinary pushes and pull-request checks do not perform live network assessment.
