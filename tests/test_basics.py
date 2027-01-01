@@ -373,6 +373,7 @@ def test_connection_reports_failure_when_all_validated_addresses_fail(monkeypatc
         raise OSError(f"unreachable: {address[0]}")
 
     monkeypatch.setattr("swa.scanner.socket.create_connection", fake_create_connection)
+
     class FakeContext:
         verify_mode = ssl.CERT_REQUIRED
         check_hostname = True
