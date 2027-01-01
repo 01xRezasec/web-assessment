@@ -7,6 +7,7 @@ from swa.checks import Finding, evaluate_cookies, evaluate_headers
 from swa.cors import PROBE_ORIGIN, evaluate_cors
 from swa.policy import evaluate_http_policy
 from swa.tls import evaluate_tls_certificate
+from swa.securitytxt import MAX_SECURITY_TXT_BYTES, evaluate_security_txt
 
 
 USER_AGENT = "ScaryNet-Web-Assessment/1.1.0-dev"
@@ -33,7 +34,7 @@ class PinnedHTTPSConnection(http.client.HTTPSConnection):
 def _tls_findings(cert, protocol, hostname):
     return evaluate_tls_certificate(cert, protocol, hostname)
 
-def _https_request(url, hostname, pinned_ip, request_headers=None):
+def _https_request(url, hostname, pinned_ip, request_headers=None, body_limit=None):
     context = ssl.create_default_context()
     current_url = url
 
@@ -69,6 +70,12 @@ def _https_request(url, hostname, pinned_ip, request_headers=None):
             if response.status in (301, 302, 303, 307, 308):
                 location = response.getheader("Location")
                 if not location:
+                    if body_limit is not None:
+                        body = response.read(body_limit + 1)
+                        if body_limit is not None:
+                body = response.read(body_limit + 1)
+                return response.status, response.headers, cert, protocol, body[:body_limit], len(body) > body_limit
+            return response.status, response.headers, cert, protocol, body[:body_limit], len(body) > body_limit
                     return response.status, response.headers, cert, protocol
                 if redirect_count >= MAX_REDIRECTS:
                     raise ValueError("Redirect limit exceeded.")
@@ -138,6 +145,21 @@ def assess(url, pinned_ips):
                 f"The controlled CORS request could not be completed: {type(exc).__name__}.",
                 "Review CORS manually or retry when the target is available.",
                 "Probe failed; no CORS conclusion drawn.",
+            ))
+        try:
+            security_status, security_headers, _, _, security_body, truncated = _https_request(
+                f"https://{hostname}/.well-known/security.txt",
+                hostname, pinned_ip, body_limit=MAX_SECURITY_TXT_BYTES,
+            )
+            findings.extend(evaluate_security_txt(
+                security_status, security_headers, security_body, truncated=truncated
+            ))
+        except (OSError, ssl.SSLError, http.client.HTTPException, ValueError) as exc:
+            findings.append(Finding(
+                "securitytxt.probe", "security.txt probe", "WARN", "LOW",
+                f"The well-known security.txt request could not be completed: {type(exc).__name__}.",
+                "Review the well-known security.txt resource manually or retry when the target is available.",
+                "Probe failed; no document conclusion drawn.",
             ))
         return findings
     except (OSError, ssl.SSLError, http.client.HTTPException, ValueError) as exc:
