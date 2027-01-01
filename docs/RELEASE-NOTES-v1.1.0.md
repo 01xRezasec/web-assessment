@@ -1,7 +1,5 @@
 # ScaryNet Web Assessment v1.1.0
 
-> Draft release notes. This document describes the proposed v1.1.0 changes on the development branch; it is not a publication announcement. The release remains unpublished until the pull request is reviewed, merged, and an approved release is created.
-
 ## Overview
 
 Web Assessment v1.1.0 expands the original low-impact HTTP security-header review into a modular, evidence-oriented assessment of selected public HTTP, TLS, cookie, CORS, and security-disclosure configuration.
