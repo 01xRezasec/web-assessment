@@ -1,11 +1,11 @@
 import http.client
 import socket
 import ssl
-from datetime import datetime, timezone
 from urllib.parse import urljoin, urlsplit
 
 from swa.checks import Finding, evaluate_cookies, evaluate_headers
 from swa.policy import evaluate_http_policy
+from swa.tls import evaluate_tls_certificate
 
 
 USER_AGENT = "ScaryNet-Web-Assessment/1.1.0-dev"
@@ -29,32 +29,8 @@ class PinnedHTTPSConnection(http.client.HTTPSConnection):
         )
 
 
-def _tls_findings(cert, protocol):
-    findings = []
-    expiry = cert.get("notAfter")
-    if expiry:
-        expires_at = datetime.strptime(
-            expiry, "%b %d %H:%M:%S %Y %Z"
-        ).replace(tzinfo=timezone.utc)
-        days = (expires_at - datetime.now(timezone.utc)).days
-        status = "PASS" if days > 30 else "WARN" if days >= 0 else "FAIL"
-        findings.append(Finding(
-            "tls.expiry", "Certificate expiry", status,
-            "INFO" if status == "PASS" else "MEDIUM",
-            f"Certificate expires in {days} days.",
-            "Renew the certificate before it expires.", expiry
-        ))
-
-    secure_protocol = protocol in ("TLSv1.2", "TLSv1.3")
-    findings.append(Finding(
-        "tls.protocol", "TLS protocol",
-        "PASS" if secure_protocol else "WARN",
-        "INFO" if secure_protocol else "HIGH",
-        f"Negotiated {protocol}.",
-        "Configure TLS 1.2 or TLS 1.3.", protocol or "Unknown"
-    ))
-    return findings
-
+def _tls_findings(cert, protocol, hostname):
+    return evaluate_tls_certificate(cert, protocol, hostname)
 
 def _https_request(url, hostname, pinned_ip):
     context = ssl.create_default_context()
@@ -148,7 +124,7 @@ def assess(url, pinned_ips):
         )
         findings.extend(evaluate_http_policy(headers))
         findings.extend(evaluate_cookies(headers.get_all("Set-Cookie") or []))
-        findings.extend(_tls_findings(cert, protocol))
+        findings.extend(_tls_findings(cert, protocol, hostname))
         return findings
     except (OSError, ssl.SSLError, http.client.HTTPException, ValueError) as exc:
         return [Finding(
