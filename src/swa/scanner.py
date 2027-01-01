@@ -55,10 +55,10 @@ def _https_request(url, hostname, pinned_ip, request_headers=None):
             path = parsed.path or "/"
             if parsed.query:
                 path += "?" + parsed.query
-            connection.request(
-                "GET", path,
-                headers={"User-Agent": USER_AGENT, "Connection": "close"}
-            )
+            request_headers_out = {"User-Agent": USER_AGENT, "Connection": "close"}
+            if request_headers:
+                request_headers_out.update(request_headers)
+            connection.request("GET", path, headers=request_headers_out)
             # Capture negotiated TLS details before getresponse() can close
             # the socket for a Connection: close response.
             tls_socket = connection.sock
@@ -126,6 +126,19 @@ def assess(url, pinned_ips):
         findings.extend(evaluate_http_policy(headers))
         findings.extend(evaluate_cookies(headers.get_all("Set-Cookie") or []))
         findings.extend(_tls_findings(cert, protocol, hostname))
+        try:
+            _, cors_headers, _, _ = _https_request(
+                url, hostname, pinned_ip,
+                request_headers={"Origin": PROBE_ORIGIN},
+            )
+            findings.extend(evaluate_cors(cors_headers))
+        except (OSError, ssl.SSLError, http.client.HTTPException, ValueError) as exc:
+            findings.append(Finding(
+                "cors.probe", "CORS probe", "WARN", "LOW",
+                f"The controlled CORS request could not be completed: {type(exc).__name__}.",
+                "Review CORS manually or retry when the target is available.",
+                "Probe failed; no CORS conclusion drawn.",
+            ))
         return findings
     except (OSError, ssl.SSLError, http.client.HTTPException, ValueError) as exc:
         return [Finding(
