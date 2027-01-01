@@ -319,16 +319,6 @@ SWA reads the presented certificate's expiry date and calculates the remaining d
 
 A missing expiry value cannot be evaluated by this check.
 
-## 8. Understanding findings, severity, and overall risk
-
-Every finding contains:
-
-- **Status:** PASS, WARN, or FAIL.
-- **Severity:** the relative importance assigned to the check.
-- **Description:** what SWA observed.
-- **Evidence:** the relevant value or a short explanation, when available.
-- **Recommendation:** what to review or improve.
-
 ### 7.6 security.txt (RFC 9116)
 
 On the v1.1.0 development branch, SWA requests the well-known resource at `/.well-known/security.txt` over the same validated HTTPS hostname and pinned public IP. Redirects remain limited to HTTPS on the original hostname and port 443. The response body is read only for HTTP 200 and is capped at 64 KiB; the document is not copied into the report.
@@ -344,6 +334,18 @@ SWA reviews:
 - **Canonical:** when present, values must be absolute HTTPS URLs. The field is optional and its absence is not treated as a failure.
 
 A valid security.txt file is a disclosure contact mechanism, not proof that a vulnerability disclosure program is staffed or that reports will receive a response. SWA does not submit reports or contact the listed addresses.
+
+## 8. Understanding findings, severity, and overall risk
+
+Every finding contains:
+
+- **Status:** PASS, WARN, or FAIL.
+- **Severity:** the relative importance assigned to the check.
+- **Description:** what SWA observed.
+- **Evidence:** the relevant value or a short explanation, when available.
+- **Recommendation:** what to review or improve.
+
+
 
 
 ### Status meanings
