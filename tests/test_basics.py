@@ -327,3 +327,84 @@ def test_duplicate_cookie_attributes_are_flagged():
     ])[0]
     assert finding.status == "WARN"
     assert "Duplicate SameSite attributes" in finding.description
+
+def test_connection_falls_back_only_to_validated_addresses(monkeypatch):
+    calls = []
+    wrapped = []
+
+    class RawSocket:
+        def close(self):
+            pass
+
+    class FakeContext:
+        def wrap_socket(self, raw_socket, server_hostname):
+            wrapped.append(server_hostname)
+            return object()
+
+    def fake_create_connection(address, timeout, source_address):
+        calls.append(address)
+        if address[0] == "93.184.216.34":
+            raise OSError("first address unreachable")
+        return RawSocket()
+
+    monkeypatch.setattr("swa.scanner.socket.create_connection", fake_create_connection)
+    connection = PinnedHTTPSConnection(
+        "example.com",
+        ("93.184.216.34", "1.1.1.1"),
+        FakeContext(),
+    )
+    connection.connect()
+
+    assert calls == [("93.184.216.34", 443), ("1.1.1.1", 443)]
+    assert wrapped == ["example.com"]
+
+
+def test_connection_reports_failure_when_all_validated_addresses_fail(monkeypatch):
+    calls = []
+
+    def fake_create_connection(address, timeout, source_address):
+        calls.append(address)
+        raise OSError(f"unreachable: {address[0]}")
+
+    monkeypatch.setattr("swa.scanner.socket.create_connection", fake_create_connection)
+    connection = PinnedHTTPSConnection(
+        "example.com",
+        ("93.184.216.34", "1.1.1.1"),
+        object(),
+    )
+
+    with pytest.raises(OSError, match="unreachable: 1.1.1.1"):
+        connection.connect()
+
+    assert calls == [("93.184.216.34", 443), ("1.1.1.1", 443)]
+
+
+def test_tls_verification_failure_does_not_fall_back(monkeypatch):
+    calls = []
+
+    class RawSocket:
+        def close(self):
+            pass
+
+    class FakeContext:
+        def wrap_socket(self, raw_socket, server_hostname):
+            raise ssl.SSLCertVerificationError("hostname mismatch")
+
+    import ssl
+
+    def fake_create_connection(address, timeout, source_address):
+        calls.append(address)
+        return RawSocket()
+
+    monkeypatch.setattr("swa.scanner.socket.create_connection", fake_create_connection)
+    connection = PinnedHTTPSConnection(
+        "example.com",
+        ("93.184.216.34", "1.1.1.1"),
+        FakeContext(),
+    )
+
+    with pytest.raises(ssl.SSLCertVerificationError):
+        connection.connect()
+
+    assert calls == [("93.184.216.34", 443)]
+
