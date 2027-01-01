@@ -6,6 +6,6 @@
 - `checks.py` evaluates baseline security headers and cookie attributes into structured findings.
 - `cors.py` evaluates the observed CORS response, distinguishes wildcard public access from origin reflection, and avoids treating wildcard-only policies as vulnerabilities.\n- `policy.py` performs semantic analysis of CSP directives, HSTS directives, and public technology-banner disclosure; findings describe observed configuration, not exploitability.
 - `reports.py` writes JSON and HTML reports. HTML values are escaped before insertion.
-- `tests/` verifies normalization, scope rejection, DNS answer validation, cookie redaction, CORS response semantics, and risk classification.
+- `tests/` verifies normalization, scope rejection, DNS answer validation, cookie redaction, CORS response semantics, RFC 9116 security.txt parsing, and risk classification.
 
 Findings remain structured data so future releases can add checks without coupling assessment logic to terminal output or report formatting.
