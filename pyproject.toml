@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scarynet-web-assessment"
-version = "1.1.0.dev0"
+version = "1.1.0"
 description = "Interactive low-impact web assessment CLI"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -15,7 +15,7 @@ authors = [
 ]
 keywords = ["cybersecurity", "web-security", "security-assessment", "red-team", "scarynet"]
 classifiers = [
-  "Development Status :: 4 - Beta",
+  "Development Status :: 5 - Production/Stable",
   "Environment :: Console",
   "Intended Audience :: Information Technology",
   "Operating System :: OS Independent",
