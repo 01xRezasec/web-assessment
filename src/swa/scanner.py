@@ -34,6 +34,7 @@ class PinnedHTTPSConnection(http.client.HTTPSConnection):
 def _tls_findings(cert, protocol, hostname):
     return evaluate_tls_certificate(cert, protocol, hostname)
 
+
 def _https_request(url, hostname, pinned_ip, request_headers=None, body_limit=None):
     context = ssl.create_default_context()
     current_url = url
@@ -83,17 +84,20 @@ def _https_request(url, hostname, pinned_ip, request_headers=None, body_limit=No
                     current_url = next_url
                     continue
 
-            if body_limit is not None:
+            if body_limit is not None and response.status == 200:
                 body = response.read(body_limit + 1)
                 return (
                     response.status, response.headers, cert, protocol,
                     body[:body_limit], len(body) > body_limit,
                 )
+            if body_limit is not None:
+                return response.status, response.headers, cert, protocol, b"", False
             return response.status, response.headers, cert, protocol
         finally:
             connection.close()
 
     raise ValueError("Redirect limit exceeded.")
+
 
 def assess(url, pinned_ips):
     hostname = urlsplit(url).hostname
