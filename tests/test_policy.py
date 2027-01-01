@@ -73,3 +73,29 @@ def test_information_disclosure_is_reported_without_version_claims():
     assert server.status == "WARN"
     assert server.evidence == "example-server/1.2"
     assert powered.status == "PASS"
+
+
+def test_assessment_includes_semantic_policy_findings(monkeypatch):
+    from swa import scanner
+
+    headers = Message()
+    headers["Content-Security-Policy"] = (
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+        "object-src 'none'; base-uri 'self'"
+    )
+    headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    headers["Server"] = "test-server/2.0"
+
+    monkeypatch.setattr(
+        scanner, "_https_request",
+        lambda *args: (200, headers, {}, "TLSv1.3"),
+    )
+    findings = scanner.assess("https://example.com/", ("93.184.216.34",))
+    ids = {item.check_id for item in findings}
+
+    assert "csp.coverage" in ids
+    assert "csp.weak-sources" in ids
+    assert "hsts.policy" in ids
+    assert "http.server-disclosure" in ids
+    assert "header.content-security-policy" not in ids
+    assert "header.strict-transport-security" not in ids
