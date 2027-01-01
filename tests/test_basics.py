@@ -329,6 +329,7 @@ def test_duplicate_cookie_attributes_are_flagged():
     assert finding.status == "WARN"
     assert "Duplicate SameSite attributes" in finding.description
 
+
 def test_connection_falls_back_only_to_validated_addresses(monkeypatch):
     calls = []
     wrapped = []
