@@ -3,6 +3,8 @@ import json
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
+
+from swa import __version__
 from urllib.parse import urlsplit, urlunsplit
 
 
@@ -251,7 +253,7 @@ def save(target, findings):
     ))
     data = {
         "tool": "ScaryNet Web Assessment",
-        "version": "1.0.0",
+        "version": __version__,
         "target": safe_target,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "summary": summary(findings),
