@@ -129,7 +129,7 @@ def assess(url, pinned_ips):
         try:
             _, cors_headers, _, _ = _https_request(
                 url, hostname, pinned_ip,
-                request_headers={"Origin": PROBE_ORIGIN},
+                {"Origin": PROBE_ORIGIN},
             )
             findings.extend(evaluate_cors(cors_headers))
         except (OSError, ssl.SSLError, http.client.HTTPException, ValueError) as exc:
