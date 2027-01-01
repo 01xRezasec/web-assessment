@@ -28,11 +28,13 @@ SWA checks the configuration visible from the supplied URL. It does not log in, 
 6. If you do not answer `yes` or `y`, cancels. No DNS lookup or network request is made after a declined authorization.
 7. Resolves the hostname and rejects the target if any resolved address is not globally routable.
 8. Pins the HTTPS connection to a validated public IP. TLS SNI and certificate hostname verification still use the original hostname.
-9. Sends a low-impact HTTPS GET request and inspects the response, headers, cookies, negotiated TLS protocol, and certificate expiry.
-10. Prints each finding and its recommendation in the terminal.
-11. Calculates the summary and overall risk level.
-12. Creates a timestamped HTML report and a timestamped JSON report in the local `reports/` directory.
-13. Prints the exact paths of both files.
+9. Sends a low-impact HTTPS GET request and inspects the response, headers, cookies, negotiated TLS protocol, and certificate metadata.
+10. Sends a controlled same-scope GET with a synthetic Origin value for CORS response analysis.
+11. Requests `/.well-known/security.txt` over the same validated HTTPS connection and reads at most 64 KiB for RFC 9116 checks.
+12. Prints each finding and its recommendation in the terminal.
+13. Calculates the summary and overall risk level.
+14. Creates a timestamped HTML report and a timestamped JSON report in the local `reports/` directory.
+15. Prints the exact paths of both files.
 
 The report directory is relative to the **terminal's current working directory**, not automatically the directory where Python or the package was installed. If you want reports saved in a particular folder, open your terminal in that folder before launching SWA.
 
@@ -326,6 +328,23 @@ Every finding contains:
 - **Description:** what SWA observed.
 - **Evidence:** the relevant value or a short explanation, when available.
 - **Recommendation:** what to review or improve.
+
+### 7.6 security.txt (RFC 9116)
+
+On the v1.1.0 development branch, SWA requests the well-known resource at `/.well-known/security.txt` over the same validated HTTPS hostname and pinned public IP. Redirects remain limited to HTTPS on the original hostname and port 443. The response body is read only for HTTP 200 and is capped at 64 KiB; the document is not copied into the report.
+
+SWA reviews:
+
+- **Availability:** whether the well-known resource returns HTTP 200; missing (404), forbidden, or unexpected statuses are reported separately.
+- **Media type:** `Content-Type` should be `text/plain; charset=utf-8`.
+- **Encoding:** the document must be valid UTF-8.
+- **Field syntax:** non-comment lines should use `Field: Value`; comments beginning with `#` are ignored.
+- **Contact:** at least one valid absolute Contact URI is required. Multiple contacts are allowed.
+- **Expires:** exactly one valid UTC date-time is required. Expired dates are WARN; dates more than approximately one year ahead are also WARN.
+- **Canonical:** when present, values must be absolute HTTPS URLs. The field is optional and its absence is not treated as a failure.
+
+A valid security.txt file is a disclosure contact mechanism, not proof that a vulnerability disclosure program is staffed or that reports will receive a response. SWA does not submit reports or contact the listed addresses.
+
 
 ### Status meanings
 
