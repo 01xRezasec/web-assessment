@@ -5,9 +5,10 @@ from datetime import datetime, timezone
 from urllib.parse import urljoin, urlsplit
 
 from swa.checks import Finding, evaluate_cookies, evaluate_headers
+from swa.policy import evaluate_http_policy
 
 
-USER_AGENT = "ScaryNet-Web-Assessment/1.0.0"
+USER_AGENT = "ScaryNet-Web-Assessment/1.1.0-dev"
 REQUEST_TIMEOUT = 10
 MAX_REDIRECTS = 3
 
@@ -138,7 +139,14 @@ def assess(url, pinned_ips):
             f"HTTPS returned HTTP {status}.",
             "Investigate unexpected status codes.", str(status)
         )]
-        findings.extend(evaluate_headers(headers))
+        findings.extend(
+            item for item in evaluate_headers(headers)
+            if item.check_id not in {
+                "header.strict-transport-security",
+                "header.content-security-policy",
+            }
+        )
+        findings.extend(evaluate_http_policy(headers))
         findings.extend(evaluate_cookies(headers.get_all("Set-Cookie") or []))
         findings.extend(_tls_findings(cert, protocol))
         return findings
