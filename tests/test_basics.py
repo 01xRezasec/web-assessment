@@ -273,3 +273,57 @@ def test_declining_authorization_makes_no_dns_request(monkeypatch, capsys):
     cli.main()
     output = capsys.readouterr().out
     assert "Cancelled. No network request was made." in output
+
+
+
+def test_host_cookie_prefix_requires_secure_host_only_and_root_path():
+    finding = evaluate_cookies([
+        "__Host-session=secret; HttpOnly; SameSite=Lax; Path=/"
+    ])[0]
+    assert finding.status == "WARN"
+    assert "Secure" in finding.description
+    assert "Domain" not in finding.description
+    assert "secret" not in finding.evidence
+    assert "__Host-session" not in finding.title
+
+
+def test_valid_host_cookie_prefix_passes():
+    finding = evaluate_cookies([
+        "__Host-session=secret; Secure; HttpOnly; SameSite=Strict; Path=/"
+    ])[0]
+    assert finding.status == "PASS"
+
+
+def test_secure_prefix_requires_secure_attribute():
+    finding = evaluate_cookies([
+        "__Secure-session=secret; HttpOnly; SameSite=Lax; Path=/"
+    ])[0]
+    assert finding.status == "WARN"
+    assert "__Secure- prefix requires Secure" in finding.description
+
+
+def test_samesite_none_requires_secure():
+    finding = evaluate_cookies([
+        "session=secret; HttpOnly; SameSite=None; Path=/"
+    ])[0]
+    assert finding.status == "WARN"
+    assert "Secure is missing" in finding.description
+
+
+def test_cookie_domain_scope_is_flagged_without_leaking_cookie_data():
+    finding = evaluate_cookies([
+        "private-session=do-not-leak; Secure; HttpOnly; SameSite=Lax; Domain=example.com; Path=/"
+    ])[0]
+    assert finding.status == "WARN"
+    assert "broadens cookie scope" in finding.description
+    assert "private-session" not in finding.description
+    assert "do-not-leak" not in finding.description
+    assert "do-not-leak" not in finding.evidence
+
+
+def test_duplicate_cookie_attributes_are_flagged():
+    finding = evaluate_cookies([
+        "sid=secret; Secure; HttpOnly; SameSite=Lax; SameSite=Strict; Path=/"
+    ])[0]
+    assert finding.status == "WARN"
+    assert "Duplicate SameSite attributes" in finding.description
