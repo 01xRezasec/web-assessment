@@ -69,7 +69,10 @@ def evaluate_security_txt(status, headers, body, truncated=False, now=None):
     )]
 
     content_type = _header(headers, "Content-Type").lower()
-    content_type_ok = content_type.startswith("text/plain") and "charset=utf-8" in content_type.replace(" ", "")
+    content_type_ok = (
+        content_type.split(";", 1)[0].strip() == "text/plain"
+        and "charset=utf-8" in content_type.replace(" ", "")
+    )
     if not content_type_ok:
         findings.append(_finding(
             "securitytxt.content-type", "security.txt media type", "WARN", "LOW",
