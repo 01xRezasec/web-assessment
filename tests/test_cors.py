@@ -30,7 +30,7 @@ def test_wildcard_with_credentials_is_reported_as_inconsistent():
     ))[0]
     assert finding.check_id == "cors.wildcard-credentials"
     assert finding.status == "WARN"
-    assert "not proof of credential exposure" in finding.description
+    assert "rather than proof of credential exposure" in finding.description
 
 
 def test_synthetic_origin_reflection_is_detected():
