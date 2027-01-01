@@ -18,17 +18,39 @@ MAX_REDIRECTS = 3
 class PinnedHTTPSConnection(http.client.HTTPSConnection):
     """Use a validated IP while retaining hostname-based TLS verification."""
 
-    def __init__(self, hostname, pinned_ip, context, timeout=REQUEST_TIMEOUT):
+    def __init__(self, hostname, pinned_ips, context, timeout=REQUEST_TIMEOUT):
         super().__init__(hostname, 443, timeout=timeout, context=context)
-        self.pinned_ip = pinned_ip
+        # Callers pass only addresses returned by validate_public_target().
+        # A string remains accepted for compatibility with focused callers/tests.
+        self.pinned_ips = (
+            (pinned_ips,) if isinstance(pinned_ips, str) else tuple(pinned_ips)
+        )
 
     def connect(self):
-        raw_socket = socket.create_connection(
-            (self.pinned_ip, self.port), self.timeout, self.source_address
-        )
-        self.sock = self._context.wrap_socket(
-            raw_socket, server_hostname=self.host
-        )
+        if not self.pinned_ips:
+            raise OSError("No validated destination addresses are available.")
+
+        last_error = None
+        for pinned_ip in self.pinned_ips:
+            raw_socket = None
+            try:
+                raw_socket = socket.create_connection(
+                    (pinned_ip, self.port), self.timeout, self.source_address
+                )
+                self.sock = self._context.wrap_socket(
+                    raw_socket, server_hostname=self.host
+                )
+                return
+            except OSError as exc:
+                if raw_socket is not None:
+                    raw_socket.close()
+                # A TLS verification/handshake error is not a reachability
+                # failure; do not hide it by trying another address.
+                if isinstance(exc, ssl.SSLError):
+                    raise
+                last_error = exc
+
+        raise last_error or OSError("No validated destination address connected.")
 
 
 def _tls_findings(cert, protocol, hostname):
@@ -109,12 +131,12 @@ def assess(url, pinned_ips):
             "Resolve and validate the target before assessment."
         )]
 
-    # All connections use the validated IP. TLS SNI and certificate hostname
-    # validation continue to use the original hostname.
-    pinned_ip = pinned_ips[0]
+    # Every candidate was validated as public by validate_public_target().
+    # The connection class falls back only across this fixed address set;
+    # TLS SNI and certificate hostname validation use the original hostname.
     try:
         status, headers, cert, protocol = _https_request(
-            url, hostname, pinned_ip
+            url, hostname, pinned_ips
         )
         findings = [Finding(
             "https.response", "HTTPS availability",
@@ -134,7 +156,7 @@ def assess(url, pinned_ips):
         findings.extend(_tls_findings(cert, protocol, hostname))
         try:
             _, cors_headers, _, _ = _https_request(
-                url, hostname, pinned_ip,
+                url, hostname, pinned_ips,
                 {"Origin": PROBE_ORIGIN},
             )
             findings.extend(evaluate_cors(cors_headers))
@@ -148,7 +170,7 @@ def assess(url, pinned_ips):
         try:
             security_status, security_headers, _, _, security_body, truncated = _https_request(
                 f"{urlsplit(url).scheme}://{urlsplit(url).netloc}/.well-known/security.txt",
-                hostname, pinned_ip, body_limit=MAX_SECURITY_TXT_BYTES,
+                hostname, pinned_ips, body_limit=MAX_SECURITY_TXT_BYTES,
             )
             findings.extend(evaluate_security_txt(
                 security_status, security_headers, security_body, truncated=truncated
