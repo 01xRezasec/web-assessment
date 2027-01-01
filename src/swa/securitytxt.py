@@ -1,6 +1,6 @@
 """RFC 9116 security.txt presence and structure checks."""
 from datetime import datetime, timedelta, timezone
-from email.message import Message
+from urllib.parse import urlsplit
 
 
 MAX_SECURITY_TXT_BYTES = 64 * 1024
@@ -128,18 +128,25 @@ def evaluate_security_txt(status, headers, body, truncated=False, now=None):
     ))
 
     contacts = fields.get("contact", [])
-    valid_contacts = [
-        value for value in contacts
-        if value.lower().startswith("mailto:")
-        or value.lower().startswith("https://")
-    ]
+    def is_absolute_contact_uri(value):
+        try:
+            parsed = urlsplit(value)
+            return bool(parsed.scheme) and (
+                parsed.scheme.lower() != "https" or bool(parsed.netloc)
+            ) and (
+                parsed.scheme.lower() != "mailto" or bool(parsed.path)
+            )
+        except ValueError:
+            return False
+
+    valid_contacts = [value for value in contacts if is_absolute_contact_uri(value)]
     findings.append(_finding(
         "securitytxt.contact", "Security contact",
         "PASS" if valid_contacts else "FAIL", "INFO" if valid_contacts else "MEDIUM",
         (f"{len(valid_contacts)} supported Contact value(s) were found.")
         if valid_contacts else
         "No usable Contact field was found; RFC 9116 requires at least one contact URI.",
-        "Provide at least one reachable mailto: or https: Contact URI.",
+        "Provide at least one valid absolute Contact URI, such as mailto: or https:.",
         "Contact fields: " + str(len(contacts)) + "; supported: " + str(len(valid_contacts)) + ".",
     ))
 
@@ -175,10 +182,10 @@ def evaluate_security_txt(status, headers, body, truncated=False, now=None):
     canonical_values = fields.get("canonical", [])
     if not canonical_values:
         findings.append(_finding(
-            "securitytxt.canonical", "Canonical security.txt location", "WARN", "LOW",
-            "No Canonical field was found.",
-            "Add a Canonical field pointing to the canonical HTTPS location of this security.txt file.",
-            "Canonical field absent.",
+            "securitytxt.canonical", "Canonical security.txt location", "PASS", "INFO",
+            "No Canonical field was declared; this optional field is not required for basic validity.",
+            "Consider adding a Canonical field pointing to the canonical HTTPS location of this file.",
+            "Optional Canonical field absent.",
         ))
     else:
         canonical_valid = all(
