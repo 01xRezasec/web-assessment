@@ -58,7 +58,7 @@ The tool remains a configuration assessment utility. It is not a web vulnerabili
 
 ## Validation
 
-The development branch passed GitHub Actions on:
+The release candidate passed GitHub Actions on:
 - Ubuntu / Python 3.11
 - Ubuntu / Python 3.12
 - Windows / Python 3.11
@@ -68,7 +68,7 @@ The authorized live-acceptance job against the ScaryNet-owned website also passe
 
 ## Upgrade notes
 
-This is a proposed feature release from v1.0.0. The interactive menu workflow remains in place. No third-party runtime dependencies are introduced.
+This release builds on v1.0.0 with expanded HTTP policy, TLS, cookie, CORS, and security.txt assessment coverage. The interactive menu workflow remains in place. No third-party runtime dependencies are introduced.
 
 ## Known limitations
 

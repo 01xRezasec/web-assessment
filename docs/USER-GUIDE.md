@@ -321,7 +321,7 @@ A missing expiry value cannot be evaluated by this check.
 
 ### 7.6 security.txt (RFC 9116)
 
-On the v1.1.0 development branch, SWA requests the well-known resource at `/.well-known/security.txt` over the same validated HTTPS hostname and pinned public IP. Redirects remain limited to HTTPS on the original hostname and port 443. The response body is read only for HTTP 200 and is capped at 64 KiB; the document is not copied into the report.
+SWA v1.1.0 requests the well-known resource at `/.well-known/security.txt` over the same validated HTTPS hostname and pinned public IP. Redirects remain limited to HTTPS on the original hostname and port 443. The response body is read only for HTTP 200 and is capped at 64 KiB; the document is not copied into the report.
 
 SWA reviews:
 
