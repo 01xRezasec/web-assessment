@@ -117,7 +117,7 @@ def evaluate_hsts(value):
         issues.append("max-age must be a single positive integer")
     if duplicates:
         issues.append("duplicate directives: " + ", ".join(duplicates))
-    if "preload" in directives and "includeSubDomains" not in directives:
+    if "preload" in directives and "includesubdomains" not in directives:
         issues.append("preload is present without includeSubDomains")
     status = "WARN" if issues else "PASS"
     return [Finding(
