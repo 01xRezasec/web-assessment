@@ -339,6 +339,10 @@ def test_connection_falls_back_only_to_validated_addresses(monkeypatch):
             pass
 
     class FakeContext:
+        verify_mode = ssl.CERT_REQUIRED
+        check_hostname = True
+        post_handshake_auth = None
+
         def wrap_socket(self, raw_socket, server_hostname):
             wrapped.append(server_hostname)
             return object()
@@ -369,10 +373,15 @@ def test_connection_reports_failure_when_all_validated_addresses_fail(monkeypatc
         raise OSError(f"unreachable: {address[0]}")
 
     monkeypatch.setattr("swa.scanner.socket.create_connection", fake_create_connection)
+    class FakeContext:
+        verify_mode = ssl.CERT_REQUIRED
+        check_hostname = True
+        post_handshake_auth = None
+
     connection = PinnedHTTPSConnection(
         "example.com",
         ("93.184.216.34", "1.1.1.1"),
-        object(),
+        FakeContext(),
     )
 
     with pytest.raises(OSError, match="unreachable: 1.1.1.1"):
@@ -389,6 +398,10 @@ def test_tls_verification_failure_does_not_fall_back(monkeypatch):
             pass
 
     class FakeContext:
+        verify_mode = ssl.CERT_REQUIRED
+        check_hostname = True
+        post_handshake_auth = None
+
         def wrap_socket(self, raw_socket, server_hostname):
             raise ssl.SSLCertVerificationError("hostname mismatch")
 
