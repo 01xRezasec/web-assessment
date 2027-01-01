@@ -27,7 +27,7 @@ SWA checks the configuration visible from the supplied URL. It does not log in, 
 5. Displays the target and asks you to confirm ownership or explicit authorization.
 6. If you do not answer `yes` or `y`, cancels. No DNS lookup or network request is made after a declined authorization.
 7. Resolves the hostname and rejects the target if any resolved address is not globally routable.
-8. Pins the HTTPS connection to a validated public IP. TLS SNI and certificate hostname verification still use the original hostname.
+8. Pins HTTPS connections to the fixed set of validated public IPs. If a connection to one address fails, it tries the next validated address without another DNS lookup. TLS SNI and certificate hostname verification still use the original hostname; TLS verification failures are not bypassed.
 9. Sends a low-impact HTTPS GET request and inspects the response, headers, cookies, negotiated TLS protocol, and certificate metadata.
 10. Sends a controlled same-scope GET with a synthetic Origin value for CORS response analysis.
 11. Requests `/.well-known/security.txt` over the same validated HTTPS connection and reads at most 64 KiB for RFC 9116 checks.
@@ -511,12 +511,12 @@ SWA v1.0.0 has a deliberately narrow scope:
 - Localhost, single-label hostnames, and non-global destination IP addresses are rejected.
 - Only standard ports 80 and 443 are accepted as input. The actual assessment uses HTTPS on port 443.
 - HTTP URLs are normalized to HTTPS.
-- DNS results are validated before connecting; connections are pinned to a validated IP.
+- All DNS results are validated before connecting; connections are pinned to that fixed set of validated IPs. A failed connection attempt can fall back to another address in the same set, without another DNS lookup.
 - TLS SNI and certificate hostname verification use the original hostname.
 - A maximum of three redirects is followed.
 - Redirects must stay on HTTPS, the original hostname, and port 443.
 - Requests use HTTP GET.
-- The request timeout is 10 seconds per connection attempt.
+- The request timeout is 10 seconds per address connection attempt. Fallback is limited to the validated address set; TLS verification failures stop the request.
 - Cookie names and values are not included in findings or reports.
 - URL query parameters are removed from the target stored in reports.
 
