@@ -86,10 +86,12 @@ def test_assessment_includes_semantic_policy_findings(monkeypatch):
     headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     headers["Server"] = "test-server/2.0"
 
-    monkeypatch.setattr(
-        scanner, "_https_request",
-        lambda *args: (200, headers, {}, "TLSv1.3"),
-    )
+    def fake_request(*args, **kwargs):
+        if kwargs.get("body_limit") is not None:
+            return 404, Message(), {}, "TLSv1.3", b"", False
+        return 200, headers, {}, "TLSv1.3"
+
+    monkeypatch.setattr(scanner, "_https_request", fake_request)
     findings = scanner.assess("https://example.com/", ("93.184.216.34",))
     ids = {item.check_id for item in findings}
 
