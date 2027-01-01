@@ -143,7 +143,7 @@ def assess(url, pinned_ips):
             ))
         try:
             security_status, security_headers, _, _, security_body, truncated = _https_request(
-                f"https://{hostname}/.well-known/security.txt",
+                f"{urlsplit(url).scheme}://{urlsplit(url).netloc}/.well-known/security.txt",
                 hostname, pinned_ip, body_limit=MAX_SECURITY_TXT_BYTES,
             )
             findings.extend(evaluate_security_txt(
