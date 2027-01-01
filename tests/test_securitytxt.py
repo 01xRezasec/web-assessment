@@ -147,3 +147,34 @@ def test_securitytxt_request_reads_only_bounded_body(monkeypatch):
     assert captured["read_limit"] == MAX_SECURITY_TXT_BYTES + 1
     assert result[4].startswith(b"Contact:")
     assert result[5] is False
+
+
+def test_text_plain_without_utf8_charset_is_reported():
+    findings = evaluate_security_txt(200, headers(Content_Type="text/plain"), valid_document(), now=NOW)
+    assert next(x for x in findings if x.check_id == "securitytxt.content-type").status == "WARN"
+
+
+def test_future_expiry_beyond_one_year_is_warning():
+    body = "Contact: mailto:security@example.com\nExpires: 2028-06-01T00:00:00Z\n"
+    finding = next(x for x in evaluate_security_txt(200, headers(), body, now=NOW)
+                   if x.check_id == "securitytxt.expires")
+    assert finding.status == "WARN"
+    assert "one year" in finding.description
+
+
+def test_contact_accepts_absolute_tel_uri():
+    body = "Contact: tel:+1-555-0100\nExpires: 2027-06-01T00:00:00Z\n"
+    finding = next(x for x in evaluate_security_txt(200, headers(), body, now=NOW)
+                   if x.check_id == "securitytxt.contact")
+    assert finding.status == "PASS"
+
+
+def test_canonical_must_be_absolute_https_uri():
+    body = (
+        "Contact: mailto:security@example.com\n"
+        "Expires: 2027-06-01T00:00:00Z\n"
+        "Canonical: https:///missing-host\n"
+    )
+    finding = next(x for x in evaluate_security_txt(200, headers(), body, now=NOW)
+                   if x.check_id == "securitytxt.canonical")
+    assert finding.status == "WARN"
