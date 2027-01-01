@@ -67,7 +67,8 @@ def evaluate_security_txt(status, headers, body, truncated=False, now=None):
     )]
 
     content_type = _header(headers, "Content-Type").lower()
-    if not content_type.startswith("text/plain"):
+    content_type_ok = content_type.startswith("text/plain") and "charset=utf-8" in content_type.replace(" ", "")
+    if not content_type_ok:
         findings.append(_finding(
             "securitytxt.content-type", "security.txt media type", "WARN", "LOW",
             "The resource was not served with a text/plain media type.",
@@ -188,9 +189,14 @@ def evaluate_security_txt(status, headers, body, truncated=False, now=None):
             "Optional Canonical field absent.",
         ))
     else:
-        canonical_valid = all(
-            value.lower().startswith("https://") for value in canonical_values
-        )
+        def is_https_canonical(value):
+            try:
+                parsed = urlsplit(value)
+                return parsed.scheme.lower() == "https" and bool(parsed.hostname) and not parsed.username and not parsed.password
+            except ValueError:
+                return False
+
+        canonical_valid = all(is_https_canonical(value) for value in canonical_values)
         findings.append(_finding(
             "securitytxt.canonical", "Canonical security.txt location",
             "PASS" if canonical_valid else "WARN",
