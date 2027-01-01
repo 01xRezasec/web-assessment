@@ -4,6 +4,7 @@ import ssl
 from urllib.parse import urljoin, urlsplit
 
 from swa.checks import Finding, evaluate_cookies, evaluate_headers
+from swa.cors import PROBE_ORIGIN, evaluate_cors
 from swa.policy import evaluate_http_policy
 from swa.tls import evaluate_tls_certificate
 
@@ -32,7 +33,7 @@ class PinnedHTTPSConnection(http.client.HTTPSConnection):
 def _tls_findings(cert, protocol, hostname):
     return evaluate_tls_certificate(cert, protocol, hostname)
 
-def _https_request(url, hostname, pinned_ip):
+def _https_request(url, hostname, pinned_ip, request_headers=None):
     context = ssl.create_default_context()
     current_url = url
 
