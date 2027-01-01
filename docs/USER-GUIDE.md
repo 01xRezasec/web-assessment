@@ -3,9 +3,9 @@
 This guide explains what SWA does, what it does not do, how to install and run it on Windows and Linux, every menu option, every assessment check, and how to open the HTML and JSON reports.
 
 - Product: ScaryNet Web Assessment (SWA)
-- Current documented release: v1.0.0
+- Current documented release: v1.1.0
 - Python requirement: 3.11 or newer
-- Release downloads: https://github.com/01xRezasec/web-assessment/releases/tag/v1.0.0
+- Release downloads: https://github.com/01xRezasec/web-assessment/releases/tag/v1.1.0
 
 ## 1. What is SWA?
 
@@ -54,8 +54,8 @@ The output should show Python 3.11 or newer.
 
 ### 3.2 Download SWA
 
-1. Open the [SWA v1.0.0 release page](https://github.com/01xRezasec/web-assessment/releases/tag/v1.0.0).
-2. Download `scarynet_web_assessment-1.0.0-py3-none-any.whl`.
+1. Open the [SWA v1.1.0 release page](https://github.com/01xRezasec/web-assessment/releases/tag/v1.1.0).
+2. Download `scarynet_web_assessment-1.1.0-py3-none-any.whl`.
 3. Optionally download `SHA256SUMS.txt` to verify the downloaded release files.
 4. Put the downloaded files in a folder, for example `C:\Tools\SWA`.
 
@@ -68,7 +68,7 @@ In PowerShell, move to the folder containing the downloaded wheel. Replace the e
 ```powershell
 cd C:\Tools\SWA
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .\scarynet_web_assessment-1.0.0-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install .\scarynet_web_assessment-1.1.0-py3-none-any.whl
 ```
 
 A virtual environment keeps this tool's installation separate from other Python projects.
@@ -123,9 +123,9 @@ Use the Python version that is 3.11 or newer.
 
 ### 4.2 Download the release package
 
-Open the [SWA v1.0.0 release page](https://github.com/01xRezasec/web-assessment/releases/tag/v1.0.0) and download:
+Open the [SWA v1.1.0 release page](https://github.com/01xRezasec/web-assessment/releases/tag/v1.1.0) and download:
 
-`scarynet_web_assessment-1.0.0-py3-none-any.whl`
+`scarynet_web_assessment-1.1.0-py3-none-any.whl`
 
 Save it in a working directory, then open a terminal in that directory.
 
@@ -134,7 +134,7 @@ Save it in a working directory, then open a terminal in that directory.
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install ./scarynet_web_assessment-1.0.0-py3-none-any.whl
+python -m pip install ./scarynet_web_assessment-1.1.0-py3-none-any.whl
 ```
 
 ### 4.4 Start SWA
@@ -204,7 +204,7 @@ swa
 When launched, the program displays:
 
 ```text
-ScaryNet Web Assessment v1.0.0
+ScaryNet Web Assessment v1.1.0
 Think. Build. Secure.
 
 1. Start assessment
@@ -241,7 +241,7 @@ Confirm ownership or explicit authorization (yes/no):
 
 Enter `yes` or `y` only if you own the system or have explicit permission to assess it. Any other answer cancels the run. The program states that no network request was made.
 
-### Important: there are no extra CLI flags in v1.0.0
+### Important: there are no extra CLI flags in v1.1.0
 
 The supported launch commands are:
 
@@ -255,7 +255,7 @@ or:
 python -m swa
 ```
 
-The target is entered interactively after launch. Options such as `--target`, `--json`, `--html`, `--output`, or `--timeout` are **not implemented** in v1.0.0. Do not rely on them.
+The target is entered interactively after launch. Options such as `--target`, `--json`, `--html`, `--output`, or `--timeout` are **not implemented** in v1.1.0. Do not rely on them.
 
 ## 7. Exactly what gets checked
 
@@ -365,7 +365,7 @@ A PASS is not a guarantee that the entire website is secure. It means only that 
 - **LOW:** a lower-priority hardening recommendation.
 - **INFO:** an informational result, often used when a check passes.
 
-### Overall risk calculation in v1.0.0
+### Overall risk calculation in v1.1.0
 
 The summary uses the following deterministic rules:
 
@@ -505,7 +505,7 @@ The files are saved locally. SWA does not upload reports to ScaryNet or another 
 
 ## 10. Network behavior and safety limits
 
-SWA v1.0.0 has a deliberately narrow scope:
+SWA v1.1.0 has a deliberately narrow scope:
 
 - Only public targets are accepted.
 - Localhost, single-label hostnames, and non-global destination IP addresses are rejected.
@@ -597,7 +597,7 @@ The release includes `SHA256SUMS.txt`. You can calculate the hash of the downloa
 **Windows PowerShell**
 
 ```powershell
-Get-FileHash .\scarynet_web_assessment-1.0.0-py3-none-any.whl -Algorithm SHA256
+Get-FileHash .\scarynet_web_assessment-1.1.0-py3-none-any.whl -Algorithm SHA256
 ```
 
 **Linux**
